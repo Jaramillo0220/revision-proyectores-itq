@@ -1,0 +1,19 @@
+{
+  "name": "revision-proyectores-itq",
+  "version": "1.0.0",
+  "description": "Registro de revisión de proyectores por salón (ITQ Campus Centro) con Firebase",
+  "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --target=es2020 --outfile=public/app.js",
+    "dev": "npm run build && npx --yes serve public -l 5000",
+    "deploy": "npm run build && firebase deploy"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "firebase": "^13.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "type": "module"
+}

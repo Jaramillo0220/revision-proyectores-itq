@@ -1,0 +1,165 @@
+rules_version = '2';
+
+// ---------------------------------------------------------------------------
+// Revisión de proyectores · ITQ Campus Centro
+//
+// Roles (colección "usuarios", el ID del documento es el correo en minúsculas):
+//   admin   → todo: salones, usuarios, periodo, revisiones y borrar
+//   revisor → registra/actualiza revisiones con su foto de evidencia
+//   lector  → solo consulta
+// Cualquier persona que no esté en "usuarios" (o tenga activo == false)
+// no puede leer ni escribir nada.
+// ---------------------------------------------------------------------------
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Identidad y rol ----------
+    function signedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    function userPath() {
+      return /databases/$(database)/documents/usuarios/$(myEmail());
+    }
+    function isActive() {
+      return signedIn() && exists(userPath()) && get(userPath()).data.activo == true;
+    }
+    function myRole() {
+      return get(userPath()).data.rol;
+    }
+    function isAdmin() {
+      return isActive() && myRole() == 'admin';
+    }
+    function canReview() {
+      return isActive() && myRole() in ['admin', 'revisor'];
+    }
+
+    // ---------- Validaciones ----------
+    function edificiosValidos() {
+      return ['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+    }
+    function textoOk(v, max) {
+      return v is string && v.size() <= max;
+    }
+    function periodoOk(p) {
+      return p is string && p.matches('[0-9]{4}-[A-Z]{3}-[A-Z]{3}');
+    }
+    function salonValido(d) {
+      return d.keys().hasOnly(['edificio', 'nombre', 'piso', 'notas', 'creadoPor', 'creadoEn'])
+        && d.keys().hasAll(['edificio', 'nombre', 'creadoPor', 'creadoEn'])
+        && d.edificio in edificiosValidos()
+        && d.nombre is string && d.nombre.size() >= 1 && d.nombre.size() <= 40
+        && (!('piso' in d) || textoOk(d.piso, 20))
+        && (!('notas' in d) || textoOk(d.notas, 300))
+        && d.creadoPor is string;
+    }
+    function checklistValido(c) {
+      return c is map
+        && c.keys().hasOnly(['enciende', 'imagen', 'hdmi', 'vga', 'control', 'cables'])
+        && c.values().hasOnly([true, false]);
+    }
+
+    // ---------- Usuarios ----------
+    match /usuarios/{email} {
+      // Cada quien puede leer su propio perfil (para saber su rol); el admin ve todos.
+      allow read: if signedIn() && (email == myEmail() || isAdmin());
+      allow create, update: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.keys().hasOnly(['rol', 'activo', 'nombre'])
+        && request.resource.data.rol in ['admin', 'revisor', 'lector']
+        && request.resource.data.activo is bool
+        && (!('nombre' in request.resource.data) || textoOk(request.resource.data.nombre, 80));
+      allow delete: if isAdmin() && email != myEmail();
+    }
+
+    // ---------- Configuración (periodo actual) ----------
+    match /config/{docId} {
+      allow read: if isActive();
+      allow write: if isAdmin()
+        && docId == 'general'
+        && request.resource.data.keys().hasOnly(['periodoActual'])
+        && periodoOk(request.resource.data.periodoActual);
+    }
+
+    // ---------- Salones (solo el admin los da de alta) ----------
+    match /salones/{salonId} {
+      allow read: if isActive();
+      allow create: if isAdmin()
+        && salonValido(request.resource.data)
+        && request.resource.data.creadoPor == myEmail()
+        && request.resource.data.creadoEn == request.time;
+      allow update: if isAdmin()
+        && salonValido(request.resource.data)
+        && request.resource.data.creadoPor == resource.data.creadoPor
+        && request.resource.data.creadoEn == resource.data.creadoEn;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Revisiones: una por salón y por periodo ----------
+    // ID del documento = "<periodo>__<salonId>", así es imposible tener dos.
+    match /revisiones/{revId} {
+      allow read: if isActive();
+      allow create, update: if canReview()
+        && revisionValida(revId, request.resource.data)
+        // la foto de evidencia se guarda en el mismo lote y debe existir al terminar
+        && existsAfter(/databases/$(database)/documents/evidencias/$(revId));
+      allow delete: if isAdmin();
+    }
+    function revisionValida(revId, d) {
+      return d.keys().hasOnly(['salonId', 'salonNombre', 'edificio', 'periodo', 'estado',
+                               'checklist', 'observaciones', 'revisorEmail', 'revisorNombre', 'fecha'])
+        && d.keys().hasAll(['salonId', 'edificio', 'periodo', 'estado', 'checklist',
+                            'revisorEmail', 'fecha'])
+        && periodoOk(d.periodo)
+        // solo se registra en el periodo vigente que definió el admin
+        && d.periodo == get(/databases/$(database)/documents/config/general).data.periodoActual
+        && revId == d.periodo + '__' + d.salonId
+        && exists(/databases/$(database)/documents/salones/$(d.salonId))
+        && get(/databases/$(database)/documents/salones/$(d.salonId)).data.edificio == d.edificio
+        && d.estado in ['revisado', 'con_falla']
+        && checklistValido(d.checklist)
+        && (!('observaciones' in d) || textoOk(d.observaciones, 1000))
+        && (!('salonNombre' in d) || textoOk(d.salonNombre, 40))
+        && (!('revisorNombre' in d) || textoOk(d.revisorNombre, 80))
+        && d.revisorEmail == myEmail()
+        && d.fecha == request.time;
+    }
+
+    // ---------- Evidencias: exactamente una foto por revisión ----------
+    // Se guarda como JPEG comprimido (data URL) dentro del documento para no
+    // necesitar Cloud Storage (que exige el plan de pago Blaze).
+    match /evidencias/{revId} {
+      allow read: if isActive();
+      allow create, update: if canReview()
+        && request.resource.data.keys().hasOnly(['imagen', 'ancho', 'alto', 'subidoPor', 'subidoEn'])
+        && request.resource.data.imagen is string
+        && request.resource.data.imagen.size() < 900000
+        && request.resource.data.imagen.matches('data:image/jpeg;base64,.+')
+        && request.resource.data.ancho is int && request.resource.data.ancho <= 2000
+        && request.resource.data.alto is int && request.resource.data.alto <= 2000
+        && request.resource.data.subidoPor == myEmail()
+        && request.resource.data.subidoEn == request.time
+        // la revisión correspondiente se escribe en el mismo lote
+        && existsAfter(/databases/$(database)/documents/revisiones/$(revId));
+      allow delete: if isAdmin();
+    }
+
+    // ---------- Bitácora de auditoría: solo se agrega, nunca se edita ----------
+    match /auditoria/{logId} {
+      allow read: if isAdmin();
+      allow create: if canReview()
+        && request.resource.data.keys().hasOnly(['accion', 'ref', 'detalle', 'usuario', 'fecha'])
+        && request.resource.data.accion in ['revision', 'revision_baja', 'salon_alta', 'salon_edicion', 'salon_baja',
+                                            'usuario_alta', 'usuario_edicion', 'usuario_baja', 'periodo']
+        && textoOk(request.resource.data.ref, 200)
+        && textoOk(request.resource.data.detalle, 300)
+        && request.resource.data.usuario == myEmail()
+        && request.resource.data.fecha == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
