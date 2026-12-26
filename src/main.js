@@ -483,13 +483,21 @@ function vistaRevisar(id) {
     </fieldset>
     <fieldset>
       <legend>3. Foto de evidencia <small>(una sola)</small></legend>
-      <label class="foto-input ${b.foto ? 'con-foto' : ''}">
-        <input type="file" accept="image/*" capture="environment" data-act="foto" hidden>
+      <div class="foto-input ${b.foto ? 'con-foto' : ''}">
         ${b.procesando ? '<div class="spinner"></div><span>Comprimiendo foto…</span>'
-          : b.foto ? `<img src="${b.foto.dataUrl}" alt="Vista previa"><span>Foto lista (${b.foto.kb} KB) · tocar para cambiarla</span>`
-            : b.tieneFoto ? '<span class="ico">📷</span><span>Ya hay una foto guardada. Toca para <b>reemplazarla</b> (opcional).</span>'
-              : '<span class="ico">📷</span><span>Toca para tomar la foto</span>'}
-      </label>
+          : b.foto ? `<img src="${b.foto.dataUrl}" alt="Vista previa"><span>Foto lista (${b.foto.kb} KB)</span>`
+            : b.tieneFoto ? '<span class="ico">📷</span><span>Ya hay una foto guardada. Puedes <b>reemplazarla</b> (opcional).</span>'
+              : '<span class="ico">📷</span><span>Falta la foto de evidencia</span>'}
+      </div>
+      <div class="foto-botones">
+        <label class="btn">
+          <input type="file" accept="image/*" capture="environment" data-act="foto" hidden>📷 ${b.foto || b.tieneFoto ? 'Tomar otra' : 'Tomar foto'}
+        </label>
+        <label class="btn">
+          <input type="file" accept="image/*" data-act="foto" hidden>🖼️ Elegir de la galería
+        </label>
+      </div>
+      <p class="nota">Si la cámara se queda en negro, toma la foto con la app de cámara del celular y luego usa “Elegir de la galería”.</p>
     </fieldset>
     <button class="btn primario ancho" ${b.procesando ? 'disabled' : ''}>Guardar y marcar como revisado</button>
     ${S.online ? '' : '<p class="nota">Sin conexión: se guardará en el celular y se subirá sola cuando haya señal.</p>'}
@@ -732,7 +740,9 @@ document.addEventListener('change', async (ev) => {
   if (act === 'foto' && el.files?.[0]) {
     S.borrador.procesando = true; render();
     try {
-      S.borrador.foto = await comprimirFoto(el.files[0]);
+      const archivo = el.files[0];
+      el.value = '';
+      S.borrador.foto = await comprimirFoto(archivo);
     } catch (e) { toast(e.message, 'error'); }
     S.borrador.procesando = false; render();
   } else if (act === 'u-rol' || act === 'u-activo') {

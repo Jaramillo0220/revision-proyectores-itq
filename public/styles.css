@@ -210,6 +210,9 @@ legend small { font-weight: 500; color: var(--gris); }
 .foto-input .ico { font-size: 2rem; }
 .foto-input img { max-width: 100%; max-height: 260px; border-radius: 10px; }
 .foto-input.con-foto { border-style: solid; border-color: var(--ok); }
+.foto-input { cursor: default; min-height: 110px; }
+.foto-botones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.foto-botones .btn { cursor: pointer; text-align: center; }
 
 /* ---------- salón ---------- */
 .cab-salon { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
