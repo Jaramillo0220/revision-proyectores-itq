@@ -143,8 +143,11 @@ service cloud.firestore {
         && request.resource.data.alto is int && request.resource.data.alto <= 2000
         && request.resource.data.subidoPor == myEmail()
         && request.resource.data.subidoEn == request.time
-        // la revisión correspondiente se escribe en el mismo lote
-        && existsAfter(/databases/$(database)/documents/revisiones/$(revId));
+        // La foto solo puede cambiar junto con su revisión, en el mismo lote y firmada por
+        // quien la sube. Así nadie reemplaza fotos ajenas sin dejar rastro ni toca las de
+        // periodos pasados (la regla de "revisiones" exige el periodo vigente).
+        && getAfter(/databases/$(database)/documents/revisiones/$(revId)).data.fecha == request.time
+        && getAfter(/databases/$(database)/documents/revisiones/$(revId)).data.revisorEmail == myEmail();
       allow delete: if isAdmin();
     }
 

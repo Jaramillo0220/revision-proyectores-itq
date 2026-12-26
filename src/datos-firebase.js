@@ -102,14 +102,6 @@ export async function crearDatosFirebase() {
       const d = await getDoc(doc(db, 'evidencias', revId));
       return d.exists() ? d.data() : null;
     },
-    async evidenciasDe(revIds) {
-      const out = {};
-      for (const id of revIds) {
-        try { const e = await this.evidencia(id); if (e) out[id] = e.imagen; } catch { /* omitir */ }
-      }
-      return out;
-    },
-
     guardarRevision({ periodo, salon, estado, checklist, observaciones, foto }) {
       const id = `${periodo}__${salon.id}`;
       const b = writeBatch(db);

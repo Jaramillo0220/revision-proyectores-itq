@@ -40,6 +40,12 @@ firebase login                   # abre el navegador para entrar con tu cuenta d
 Menú **Compilación → Authentication → Comenzar → Método de acceso → Google → Habilitar**,
 elige tu correo de asistencia y guarda.
 
+Después autoriza la dirección de la app. Sin esto, Google responde `redirect_uri_mismatch`:
+
+1. En <https://console.cloud.google.com>, elige tu proyecto → **APIs y servicios → Credenciales**.
+2. Abre **Web client (auto created by Google Service)**.
+3. En **URIs de redireccionamiento autorizados** agrega `https://TU-ID.web.app/__/auth/handler`, sin borrar la que ya está.
+
 ### 4. Crear la base de datos
 
 Menú **Compilación → Firestore Database → Crear base de datos**:
@@ -184,8 +190,7 @@ Para probar con tu Firebase real en `localhost`, pega la configuración de tu ap
 `localhost` ya viene autorizado en Authentication → Configuración → Dominios autorizados.
 
 Después de cambiar algo en `src/`, ejecuta `npm run build`, o `npm run deploy` para publicarlo.
-Si cambias archivos de `public/`, sube también la constante `VERSION` de `public/sw.js` (`proyectores-v2`, …)
-para que los celulares descarguen la versión nueva.
+La app busca siempre la versión más nueva cuando hay internet; basta con cerrarla y abrirla de nuevo.
 
 ---
 

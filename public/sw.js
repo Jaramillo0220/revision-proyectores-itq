@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el celular para que abra sin señal.
 // Los datos NO pasan por aquí: Firestore tiene su propia caché sin conexión.
-const VERSION = 'proyectores-v1';
+const VERSION = 'proyectores-v2';
 const BASE = [
   '/', '/index.html', '/app.js', '/styles.css', '/croquis.svg', '/firebase-config.js',
   '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png',

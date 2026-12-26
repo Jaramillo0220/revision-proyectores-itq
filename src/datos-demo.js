@@ -111,12 +111,6 @@ export function crearDatosDemo() {
     usuarios(cb) { return sub(() => cb(estado.usuarios.map((u) => ({ ...u })))); },
     auditoria(cb) { return sub(() => cb(estado.auditoria.slice(0, 60))); },
     async evidencia(id) { return estado.evidencias[id] || null; },
-    async evidenciasDe(ids) {
-      const o = {};
-      ids.forEach((id) => { if (estado.evidencias[id]) o[id] = estado.evidencias[id].imagen; });
-      return o;
-    },
-
     guardarRevision({ periodo, salon, estado: est, checklist, observaciones, foto }) {
       const id = `${periodo}__${salon.id}`;
       const u = usuarioDe();
